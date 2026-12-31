@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Hello, World!</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+      <h1 class="title">Hello World!</h1>
+      <p id="currentTime"></p>
+      <script src="script.js"></script>
+  </body>
+</html><!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>دفتر الأذكار | حصن المسلم</title>
+    <style>
+        :root {
+            --bg-main: #0f1115;
+            --card-bg: #181b21;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent: #10b981;
+            --border: #2a2f3a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 16px;
+            padding-bottom: 40px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-top: 10px;
+        }
+
+        header h1 {
+            font-size: 1.6rem;
+            color: #f8fafc;
+            margin-bottom: 6px;
+        }
+
+        header p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        /* أزرار التبويبات */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background-color: var(--card-bg);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            background-color: #1e293b;
+            color: #38bdf8;
+            border-color: #38bdf8;
+        }
+
+        /* قائمة الأذكار */
+        .azkar-container {
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .zikr-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 20px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.08s ease, background-color 0.25s ease, border-color 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .zikr-card:active {
+            transform: scale(0.97);
+        }
+
+        .zikr-card.completed {
+            opacity: 0.55;
+            border-color: #10b981 !important;
+            background-color: #0d221b !important;
+        }
+
+        .zikr-text {
+            font-size: 1.25rem;
+            line-height: 1.9;
+            text-align: justify;
+            margin-bottom: 18px;
+            color: #f1f5f9;
+        }
+
+        .zikr-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-top: 12px;
+        }
+
+        .zikr-virtue {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            max-width: 65%;
+        }
+
+        .counter-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: rgba(0, 0, 0, 0.4);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: background-color 0.2s ease;
+        }
+
+        .reset-btn {
+            display: block;
+            margin: 25px auto 0;
+            background: transparent;
+            color: #ef4444;
+            border: 1px solid #ef4444;
+            padding: 8px 20px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>دفتر الأذكار</h1>
+        <p>اضغط على الذكر للعد (مع صوت وتغيير اللون)</p>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('morning', this)">أذكار الصباح</button>
+        <button class="tab-btn" onclick="switchTab('evening', this)">أذكار المساء</button>
+        <button class="tab-btn" onclick="switchTab('after_prayer', this)">بعد الصلاة</button>
+    </div>
+
+    <div class="azkar-container" id="azkar-list"></div>
+
+    <button class="reset-btn" onclick="resetCurrentTab()">تصفير عدادات القسم الحالي</button>
+
+    <script>
+        // إعداد صوت "طق" قوي بدون الحاجة لملف خارجي
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function playStrongClick() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const now = audioCtx.currentTime;
+
+            // النغمة الأساسية للطقة
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+
+            gain.gain.setValueAtTime(1.0, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.065);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+
+            // ضربة خفيفة لإعطاء حدة للـ "طق"
+            const bufferSize = audioCtx.sampleRate * 0.02;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(0.6, now);
+            noise.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            noise.start(now);
+
+            // اهتزاز للجوال
+            if (navigator.vibrate) {
+                navigator.vibrate(25);
+            }
+        }
+
+        // ألوان غامقة تتغير مع كل كبسة
+        const darkThemes = [
+            { bg: '#181b21', border: '#2a2f3a', badge: '#334155' }, // رمادي غامق
+            { bg: '#132a24', border: '#10b981', badge: '#047857' }, // زمردي غامق
+            { bg: '#142336', border: '#38bdf8', badge: '#0369a1' }, // أزرق ليلي
+            { bg: '#261733', border: '#a855f7', badge: '#6b21a8' }, // بنفسجي غامق
+            { bg: '#311a1d', border: '#f43f5e', badge: '#be123c' }, // عنابي غامق
+            { bg: '#2c2214', border: '#f59e0b', badge: '#b45309' }  // ذهبي غامق
+        ];
+
+        // بيانات الأذكار
+        const azkarData = {
+            morning: [
+                { text: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لاَ إِلَهَ إِلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", virtue: "ذكر الصباح", target: 1, count: 0 },
+                { text: "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ.", virtue: "التوكل على الله", target: 1, count: 0 },
+                { text: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.", virtue: "حُطَّت خطاياه وإن كانت مثل زبد البحر", target: 100, count: 0 },
+                { text: "بِسْمِ اللَّهِ الَّذِي لاَ يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الأَرْضِ وَلاَ فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ.", virtue: "لم يضره من الله شيء", target: 3, count: 0 },
+                { text: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.", virtue: "حفظ من الشرور", target: 3, count: 0 }
+            ],
+            evening: [
+                { text: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لاَ إِلَهَ إِلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", virtue: "ذكر المساء", target: 1, count: 0 },
+                { text: "اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ.", virtue: "التوكل على الله", target: 1, count: 0 },
+                { text: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.", virtue: "حفظ في المساء", target: 3, count: 0 },
+                { text: "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ أَصْلِحْ لِي شَأْنِي كُلَّهُ وَلاَ تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.", virtue: "الاستعانة بالله", target: 1, count: 0 }
+            ],
+            after_prayer: [
+                { text: "أَسْتَغْفِرُ اللَّهَ (ثلاثاً) اللَّهُمَّ أَنْتَ السَّلامُ وَمِنْكَ السَّلامُ تَبَارَكْتَ يَا ذَا الْجَلالِ وَالإِكْرَامِ.", virtue: "بعد السلام مباشرة", target: 1, count: 0 },
+                { text: "سُبْحَانَ اللَّهِ.", virtue: "بعد كل صلاة مكتوبة", target: 33, count: 0 },
+                { text: "الْحَمْدُ لِلَّهِ.", virtue: "بعد كل صلاة مكتوبة", target: 33, count: 0 },
+                { text: "اللَّهُ أَكْبَرُ.", virtue: "بعد كل صلاة مكتوبة", target: 33, count: 0 },
+                { text: "لاَ إِلَهَ إِلاَّ اللَّهُ وَحْدَهُ لاَ شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", virtue: "تمام المائة", target: 1, count: 0 }
+            ]
+        };
+
+        let currentTab = 'morning';
+
+        function renderAzkar() {
+            const container = document.getElementById('azkar-list');
+            container.innerHTML = '';
+
+            azkarData[currentTab].forEach((item, index) => {
+                const isDone = item.count >= item.target;
+                const theme = darkThemes[item.count % darkThemes.length];
+
+                const card = document.createElement('div');
+                card.className = `zikr-card ${isDone ? 'completed' : ''}`;
+                if (!isDone) {
+                    card.style.backgroundColor = theme.bg;
+                    card.style.borderColor = theme.border;
+                }
+
+                card.onclick = () => {
+                    playStrongClick();
+                    if (item.count < item.target) {
+                        item.count++;
+                        renderAzkar();
+                    }
+                };
+
+                card.innerHTML = `
+                    <div class="zikr-text">${item.text}</div>
+                    <div class="zikr-footer">
+                        <div class="zikr-virtue">${item.virtue}</div>
+                        <div class="counter-badge" style="background-color: ${isDone ? '#059669' : theme.badge}">
+                            <span>${item.count}</span> / <span>${item.target}</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function switchTab(tabName, btnElement) {
+            currentTab = tabName;
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            renderAzkar();
+        }
+
+        function resetCurrentTab() {
+            azkarData[currentTab].forEach(item => item.count = 0);
+            renderAzkar();
+        }
+
+        // التشغيل الأولي
+        renderAzkar();
+    </script>
+</body>
+</html>
